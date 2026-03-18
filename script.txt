@@ -1,0 +1,58 @@
+import requests
+import time
+
+# --- CONFIGURATION ---
+USER_ID = 123123123123  # Replace with the Roblox User ID
+WEBHOOK_URL = "https://discord.com/api/webhooks/123123123123123" # This is where you place your discord webhook ID
+CHECK_INTERVAL = 60 
+# ---------------------
+
+def send_to_discord(message):
+    payload = {"content": message}
+    requests.post(WEBHOOK_URL, json=payload)
+
+def get_presence(id):
+    url = "https://presence.roblox.com/v1/presence/users"
+    data = {"userIds": [id]}
+    try:
+        response = requests.post(url, json=data)
+        if response.status_code == 200:
+            return response.json()['userPresences'][0]['userPresenceType']
+    except:
+        return None
+    return None
+
+def main():
+    last_status = 0
+    start_time = 0
+    
+    print(f"Monitoring User {USER_ID}... Status: Waiting for login.")
+
+    while True:
+        current_status = get_presence(USER_ID)
+        
+        if current_status is not None:
+            # SCENARIO A: Just logged on (Status went from 0 to 1, 2, or 3)
+            if last_status == 0 and current_status > 0:
+                start_time = time.time() # Record the Epoch timestamp
+                # Discord <t:NUMBER:R> creates a "Relative" timestamp (e.g., "5 minutes ago")
+                msg = f"🟢 **User https://www.roblox.com/users/{USER_ID}/profile is ONLINE**\nStarted: <t:{int(start_time)}:f> (<t:{int(start_time)}:R>)<@123123123123123123> " # Insert your discord ID
+                send_to_discord(msg)
+                print(f"[{time.ctime()}] User logged on.")
+
+            # SCENARIO B: Just logged off (Status went from 1, 2, or 3 to 0)
+            elif last_status > 0 and current_status == 0:
+                end_time = time.time()
+                # Calculate difference in minutes
+                duration_seconds = end_time - start_time
+                duration_minutes = round(duration_seconds / 60, 1)
+                
+                msg = f"🔴 **User https://www.roblox.com/users/{USER_ID}/profile is OFFLINE**\nSession Length: `{duration_minutes}` minutes. <@123123123123123123> " # Again, insert your discord ID here
+                send_to_discord(msg)
+                print(f"[{time.ctime()}] User logged off. Played for {duration_minutes} mins.")
+
+            last_status = current_status
+        
+        time.sleep(CHECK_INTERVAL)
+
+if __name__ == "__main__":
